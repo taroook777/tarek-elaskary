@@ -2,7 +2,7 @@
  * نظام المتابعات - صيدليات د. طارق العسكري (علاء الدين)
  *
  * بيعمل 3 حاجات لوحده:
- * 1) أول ما تكتب اسم العميل أو الموبايل أو الصنف: يحط تاريخ النهارده والحالة "⏳ لسه هندور".
+ * 1) أول ما تكتب اسم العميل أو الموبايل أو الصنف: يحط تاريخ النهارده.
  * 2) لما تختار الحالة "✅ استلم" أو "🚫 ملغي": السطر يتنقل لشيت الأرشيف.
  * 3) لو اتنقل سطر للأرشيف بالغلط: غيّر حالته في الأرشيف لأي حالة تانية، يرجع للمتابعات.
  */
@@ -10,10 +10,9 @@
 const MAIN_SHEET = '📋 المتابعات';
 const ARCHIVE_SHEET = '📦 الأرشيف';
 const DONE_STATUSES = ['✅ استلم', '🚫 ملغي'];
-const DEFAULT_STATUS = '⏳ لسه هندور';
-const STATUS_COL = 8;    // H
-const DATA_COLS = 9;     // A:I
-const CLOSED_COL = 10;   // J في الأرشيف: "اتقفل يوم"
+const STATUS_COL = 7;    // G
+const DATA_COLS = 8;     // A:H
+const CLOSED_COL = 9;    // I في الأرشيف: "اتقفل يوم"
 
 function onEdit(e) {
   const sheet = e.range.getSheet();
@@ -41,7 +40,6 @@ function fillDefaults_(sheet, firstRow, lastRow) {
     if (!hasData) return;
     const rowNum = firstRow + i;
     if (r[0] === '') sheet.getRange(rowNum, 1).setValue(new Date());
-    if (r[STATUS_COL - 1] === '') sheet.getRange(rowNum, STATUS_COL).setValue(DEFAULT_STATUS);
   });
 }
 
