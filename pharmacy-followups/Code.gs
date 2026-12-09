@@ -23,9 +23,29 @@ function onEdit(e) {
 
   if (name === MAIN_SHEET) {
     fillDefaults_(sheet, firstRow, lastRow);
+    convertImageLinks_(sheet, e.range);
     if (touchesStatus_(e.range)) moveRows_(sheet, firstRow, lastRow, true);
   } else if (name === ARCHIVE_SHEET && touchesStatus_(e.range)) {
     moveRows_(sheet, firstRow, lastRow, false);
+  }
+}
+
+// لو اتلزق لينك صورة (نسخ عنوان الصورة من جوجل) في عمود 📷، يتحول لصورة جوه الخانة
+const IMAGE_COL = 5;     // E
+function convertImageLinks_(sheet, range) {
+  if (range.getColumn() > IMAGE_COL || range.getLastColumn() < IMAGE_COL) return;
+  const first = Math.max(range.getRow(), 2);
+  for (let row = first; row <= range.getLastRow(); row++) {
+    const cell = sheet.getRange(row, IMAGE_COL);
+    const v = cell.getValue();
+    if (typeof v !== 'string') continue;
+    const link = v.trim();
+    if (!/^(https?:\/\/|data:image\/)/i.test(link)) continue;
+    try {
+      cell.setValue(SpreadsheetApp.newCellImage().setSourceUrl(link).setAltTextTitle('صورة الصنف').build());
+    } catch (err) {
+      sheet.getParent().toast('اللينك ده مش لينك صورة. جرب كليك يمين على الصورة ← نسخ عنوان الصورة', '📷', 6);
+    }
   }
 }
 
