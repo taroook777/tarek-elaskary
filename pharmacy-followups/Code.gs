@@ -94,7 +94,35 @@ function lastDataRow_(sheet) {
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('📷 الصور')
     .addItem('افتح خانة لصق الصور', 'showPasteSidebar')
+    .addItem('✅ خلي الخانة تفتح لوحدها كل مرة', 'enableAutoOpen')
+    .addItem('❌ بطّل الفتح التلقائي', 'disableAutoOpen')
     .addToUi();
+}
+
+// بيتعمل مرة واحدة لكل حساب: بعدها الخانة بتفتح لوحدها أول ما الشيت يتفتح
+function enableAutoOpen() {
+  removeAutoOpenTriggers_();
+  ScriptApp.newTrigger('autoOpenSidebar_')
+    .forSpreadsheet(SpreadsheetApp.getActive())
+    .onOpen()
+    .create();
+  showPasteSidebar();
+  SpreadsheetApp.getActive().toast('من دلوقتي خانة الصور هتفتح لوحدها كل ما تفتح الشيت', '📷 تمام', 6);
+}
+
+function disableAutoOpen() {
+  removeAutoOpenTriggers_();
+  SpreadsheetApp.getActive().toast('الفتح التلقائي اتقفل', '📷', 4);
+}
+
+function autoOpenSidebar_() {
+  try { showPasteSidebar(); } catch (err) { /* لو حد تاني فتح الشيت من غير صلاحية، نتجاهل */ }
+}
+
+function removeAutoOpenTriggers_() {
+  ScriptApp.getProjectTriggers()
+    .filter(t => t.getHandlerFunction() === 'autoOpenSidebar_')
+    .forEach(t => ScriptApp.deleteTrigger(t));
 }
 
 function showPasteSidebar() {
