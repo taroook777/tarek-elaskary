@@ -86,3 +86,89 @@ function lastDataRow_(sheet) {
   }
   return 1;
 }
+
+// ===================== 📷 لصق الصور بـ Ctrl+V =====================
+// من القايمة اللي فوق: 📷 الصور ← افتح خانة لصق الصور
+// اختار أي خانة في سطر العميل، دوس على الخانة الرمادي اللي على الجنب، واعمل Ctrl+V.
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('📷 الصور')
+    .addItem('افتح خانة لصق الصور', 'showPasteSidebar')
+    .addToUi();
+}
+
+function showPasteSidebar() {
+  const html = HtmlService.createHtmlOutput(PASTE_HTML_).setTitle('📷 لصق صورة');
+  SpreadsheetApp.getUi().showSidebar(html);
+}
+
+// بتتنادي من الخانة اللي على الجنب: بتحط الصورة في عمود 📷 (E) في السطر المختار
+function insertPastedImage(source) {
+  const sheet = SpreadsheetApp.getActiveSheet();
+  if (sheet.getName() !== MAIN_SHEET) throw new Error('افتح شيت المتابعات الأول');
+  const row = sheet.getActiveRange().getRow();
+  if (row < 2) throw new Error('اختار سطر العميل الأول');
+  const image = SpreadsheetApp.newCellImage().setSourceUrl(source).setAltTextTitle('صورة الصنف').build();
+  sheet.getRange(row, 5).setValue(image);
+  return row;
+}
+
+const PASTE_HTML_ = `
+<style>
+  body { font-family: Cairo, Arial, sans-serif; direction: rtl; margin: 12px; color: #0f4c5c; }
+  #box { border: 3px dashed #0f4c5c; border-radius: 14px; height: 190px; display: flex;
+         align-items: center; justify-content: center; text-align: center; font-size: 17px;
+         background: #eef7f7; cursor: pointer; outline: none; transition: background .2s, transform .2s; }
+  #box:focus { background: #d9f2ec; border-color: #12895a; transform: scale(1.02); }
+  #box.busy { background: #fff4c2; }
+  #msg { margin-top: 14px; font-size: 15px; min-height: 44px; text-align: center; }
+  ol { font-size: 13px; color: #555; padding-right: 18px; line-height: 1.9; }
+</style>
+<div id="box" tabindex="0">📋<br>دوس هنا<br>وبعدين <b>Ctrl + V</b></div>
+<div id="msg"></div>
+<ol>
+  <li>اختار أي خانة في سطر العميل</li>
+  <li>دوس على المربع اللي فوق</li>
+  <li>Ctrl + V (أو اسحب الصورة جوه المربع)</li>
+</ol>
+<script>
+  const box = document.getElementById('box'), msg = document.getElementById('msg');
+  box.focus();
+  function show(t) { msg.innerHTML = t; }
+  function send(src) {
+    box.classList.add('busy'); show('⏳ بنحط الصورة...');
+    google.script.run
+      .withSuccessHandler(r => { box.classList.remove('busy'); show('✅ الصورة اتحطت في سطر ' + r); box.focus(); })
+      .withFailureHandler(e => { box.classList.remove('busy'); show('❌ ' + e.message); })
+      .insertPastedImage(src);
+  }
+  // بنصغّر الصورة قبل ما نبعتها عشان تبقى خفيفة
+  function fromFile(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const max = 500, k = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(img, 0, 0, c.width, c.height);
+        send(c.toDataURL('image/jpeg', 0.8));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+  function handle(data) {
+    const files = [...(data.files || [])].filter(f => f.type.startsWith('image/'));
+    if (files.length) return fromFile(files[0]);
+    const items = [...(data.items || [])].filter(i => i.type.startsWith('image/'));
+    if (items.length) return fromFile(items[0].getAsFile());
+    const url = (data.getData('text/uri-list') || data.getData('text/plain') || '').trim();
+    if (/^https?:\\/\\//.test(url)) return send(url);
+    show('❌ مفيش صورة. اعمل كليك يمين على الصورة ← نسخ الصورة، وجرب تاني');
+  }
+  document.addEventListener('paste', e => { e.preventDefault(); handle(e.clipboardData); });
+  box.addEventListener('dragover', e => { e.preventDefault(); box.focus(); });
+  box.addEventListener('drop', e => { e.preventDefault(); handle(e.dataTransfer); });
+</script>`;
