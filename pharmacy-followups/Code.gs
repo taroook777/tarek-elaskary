@@ -161,9 +161,29 @@ function insertPastedImage(source) {
   return row;
 }
 
+// بيجهز لينك واتساب للسطر اللي البنت واقفة عليه (بيتنادي من الخانة اللي على الجنب)
+function getWhatsAppForSelection() {
+  const sheet = SpreadsheetApp.getActiveSheet();
+  if (sheet.getName() !== MAIN_SHEET) throw new Error('افتح شيت المتابعات الأول');
+  const row = sheet.getActiveRange().getRow();
+  if (row < 2) throw new Error('اختار سطر العميل الأول');
+  const v = sheet.getRange(row, 1, 1, 4).getDisplayValues()[0];
+  const name = v[1].trim() || 'العميل';
+  const item = v[3].trim() || 'الصنف بتاع حضرتك';
+  const phone = v[2].replace(/\D/g, '').replace(/^0/, '20');
+  if (phone.length < 11) throw new Error('رقم الموبايل في السطر ده ناقص أو فاضي');
+  const text = [
+    'أهلاً أستاذ/ة ' + name,
+    'مع حضرتك صيدليات د. طارق العسكري (علاء الدين)',
+    'بنبلّغ حضرتك إن ' + item + ' وصل الصيدلية',
+    'تحب نبعتهولك إمتى؟'
+  ].join('\n');
+  return { row: row, name: name, url: 'https://web.whatsapp.com/send?phone=' + phone + '&text=' + encodeURIComponent(text) };
+}
+
 const PASTE_HTML_ = `
 <style>
-  body { font-family: Cairo, Arial, sans-serif; direction: rtl; margin: 12px; color: #0f4c5c; }
+  body { font-family: Cairo, Arial, sans-serif; direction: rtl; margin: 0; padding: 12px; min-height: 100vh; box-sizing: border-box; color: #0f4c5c; }
   #box { border: 3px dashed #0f4c5c; border-radius: 14px; height: 190px; display: flex;
          align-items: center; justify-content: center; text-align: center; font-size: 17px;
          background: #eef7f7; cursor: pointer; outline: none; transition: background .2s, transform .2s; }
@@ -171,7 +191,15 @@ const PASTE_HTML_ = `
   #box.busy { background: #fff4c2; }
   #msg { margin-top: 14px; font-size: 15px; min-height: 44px; text-align: center; }
   ol { font-size: 13px; color: #555; padding-right: 18px; line-height: 1.9; }
+  #wa { width: 100%; padding: 14px; font-size: 18px; font-family: inherit; font-weight: bold; color: #fff;
+        background: #25d366; border: none; border-radius: 14px; cursor: pointer; }
+  #wa:hover { background: #1ebe5a; }
+  #who { margin: 8px 0 18px; font-size: 14px; text-align: center; min-height: 20px; }
+  hr { border: none; border-top: 1px solid #ddd; margin: 0 0 16px; }
 </style>
+<button id="wa">💬 ابعت واتساب</button>
+<div id="who">حرّك الماوس هنا عشان تشوف اسم العميل</div>
+<hr>
 <div id="box" tabindex="0">📋<br>دوس هنا<br>وبعدين <b>Ctrl + V</b></div>
 <div id="msg"></div>
 <ol>
@@ -216,6 +244,34 @@ const PASTE_HTML_ = `
     if (/^https?:\\/\\//.test(url)) return send(url);
     show('❌ مفيش صورة. اعمل كليك يمين على الصورة ← نسخ الصورة، وجرب تاني');
   }
+  // ===== واتساب في نفس التاب =====
+  const wa = document.getElementById('wa'), who = document.getElementById('who');
+  let info = null, loading = false;
+  function refresh() {
+    loading = true;
+    google.script.run
+      .withSuccessHandler(i => { info = i; loading = false; who.textContent = 'للعميل: ' + i.name + ' (سطر ' + i.row + ')'; })
+      .withFailureHandler(e => { info = null; loading = false; who.textContent = '⚠️ ' + e.message; })
+      .getWhatsAppForSelection();
+  }
+  document.body.addEventListener('mouseenter', refresh);
+  window.addEventListener('focus', refresh);
+  wa.addEventListener('click', () => {
+    if (info && !loading) {
+      window.open(info.url, 'pharmacy_whatsapp');
+      who.textContent = '✅ فتحنا شات ' + info.name;
+      return;
+    }
+    const w = window.open('', 'pharmacy_whatsapp');
+    google.script.run
+      .withSuccessHandler(i => {
+        info = i; who.textContent = '✅ فتحنا شات ' + i.name;
+        if (w) { w.location.href = i.url; } else { window.open(i.url, 'pharmacy_whatsapp'); }
+      })
+      .withFailureHandler(e => { who.textContent = '⚠️ ' + e.message; })
+      .getWhatsAppForSelection();
+  });
+
   document.addEventListener('paste', e => { e.preventDefault(); handle(e.clipboardData); });
   box.addEventListener('dragover', e => { e.preventDefault(); box.focus(); });
   box.addEventListener('drop', e => { e.preventDefault(); handle(e.dataTransfer); });
