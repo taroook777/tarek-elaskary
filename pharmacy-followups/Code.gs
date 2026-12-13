@@ -11,8 +11,8 @@ const MAIN_SHEET = '📋 المتابعات';
 const ARCHIVE_SHEET = '📦 الأرشيف';
 const DONE_STATUSES = ['✅ استلم', '🚫 ملغي'];
 const STATUS_COL = 7;    // G
-const DATA_COLS = 8;     // A:H
-const CLOSED_COL = 9;    // I في الأرشيف: "اتقفل يوم"
+const DATA_COLS = 9;     // A:I (لحد العنوان)
+const CLOSED_COL = 10;   // J في الأرشيف: "اتقفل يوم"
 
 function onEdit(e) {
   const sheet = e.range.getSheet();
